@@ -1,3 +1,5 @@
+import CallResults from '../callTest/CallResults';
+import { outcomes } from '../callTest/results';
 import { Mic, Video, Volume2 } from 'lucide-react';
 import { useLocalChecks } from '../callTest/useDeviceCheck';
 
@@ -40,14 +42,6 @@ const guidance = {
   playback: 'Playback failed. Allow audio in your browser and retry.',
   inaudible: 'Check your volume and selected devices, then retry.',
 };
-const outcomes = {
-  success: 'Passed',
-  pending: 'In progress',
-  unavailable: 'Unavailable',
-  skipped: 'Skipped',
-  attention: 'Needs attention',
-  untested: 'Not tested',
-};
 const action =
   'min-h-11 rounded-xl px-4 py-2 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300';
 const primary = action + ' bg-cyan-400 text-slate-950 hover:bg-cyan-300';
@@ -69,10 +63,14 @@ function DeviceCard({ device }) {
       aria-labelledby={key}
       className="flex min-w-0 flex-col gap-4 rounded-2xl border border-white/10 bg-white/5 p-5"
     >
-      <h2 id={key} className="flex items-center gap-3 text-xl font-semibold text-white">
+      <h3
+        tabIndex={-1}
+        id={key}
+        className="flex items-center gap-3 scroll-mt-28 focus-visible:outline-cyan-300 text-xl font-semibold text-white"
+      >
         <Icon aria-hidden="true" className="text-cyan-200" />
         {title}
-      </h2>
+      </h3>
       <p>{description}</p>
       {device.devices.length > 0 && (
         <label className="text-sm">
@@ -163,14 +161,18 @@ function DeviceChecks({ devices }) {
   );
 }
 
-export default function CallTest() {
-  const { devices } = useLocalChecks();
+export default function CallTest({ connections = {}, retryConnection }) {
+  const { devices, checks, retry } = useLocalChecks();
   return (
     <section className="bg-[radial-gradient(circle_at_top,rgba(168,85,247,0.2),transparent_45%),radial-gradient(circle_at_25%_25%,rgba(34,211,238,0.16),transparent_30%)]">
       <div className="mx-auto w-full max-w-6xl space-y-8 px-4 py-14 leading-7 text-slate-300 sm:px-6 lg:px-8">
         <div className="max-w-3xl space-y-3">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-200">Element Call</p>
-          <h1 className="text-4xl font-semibold tracking-tight text-white sm:text-5xl">Test my call</h1>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-200">
+            Element Call
+          </p>
+          <h1 className="text-4xl font-semibold tracking-tight text-white sm:text-5xl">
+            Test my call
+          </h1>
           <p>
             Check your devices here without signing in or joining a call. Your microphone and camera
             start only when you choose. Audio and video stay on this device and are never saved or
@@ -178,7 +180,19 @@ export default function CallTest() {
           </p>
           <p>Element Web, Desktop and mobile may each need separate permissions.</p>
         </div>
-        <DeviceChecks devices={devices} />
+        <CallResults
+          checks={checks}
+          retry={retry}
+          connections={connections}
+          retryConnection={retryConnection}
+        >
+          <section aria-labelledby="devices" className="space-y-4">
+            <h2 id="devices" className="text-2xl font-semibold text-white">
+              Devices
+            </h2>
+            <DeviceChecks devices={devices} />
+          </section>
+        </CallResults>
       </div>
     </section>
   );

@@ -1,3 +1,4 @@
+import { Router } from '../router/Router';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Status from './Status';
@@ -12,7 +13,7 @@ afterEach(() => {
 describe('Status page', () => {
   it('shows the daily maintenance guidance between services and uptime history', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({ checks: { website: 'ok' } })));
-    render(<Status />);
+    render(<Status />, { wrapper: Router });
 
     const services = await screen.findByRole('heading', { name: 'Services' });
     const maintenance = screen.getByRole('region', { name: 'Daily maintenance window' });
@@ -36,7 +37,7 @@ describe('Status page', () => {
       snapshot_age_seconds: 7.2,
       stale: false,
     }, false, 503)));
-    render(<Status />);
+    render(<Status />, { wrapper: Router });
 
     expect(await screen.findByRole('heading', { name: 'Service outage detected' })).toBeInTheDocument();
     expect(screen.getByText(/web services remain available/i)).toBeInTheDocument();
@@ -77,10 +78,11 @@ describe('Status page', () => {
         membership: 'ok',
       },
     }, false, 503)));
-    render(<Status />);
+    render(<Status />, { wrapper: Router });
 
     expect(await screen.findByRole('heading', { name: 'Some services are degraded' })).toBeInTheDocument();
     const calls = screen.getByText('Voice & video').closest('li');
+    expect(within(calls).getByRole('link', { name: 'Test my call' })).toHaveAttribute('href', '/call-test');
     expect(calls).toHaveAttribute('data-state', 'degraded');
     expect(calls).toHaveTextContent('The Matrix homeserver and MatrixRTC core remain available, but TURN is unavailable. Legacy calling is degraded and calls may fail in restrictive network conditions.');
     expect(screen.getByText('Messaging').closest('li')).toHaveAttribute('data-state', 'operational');
@@ -92,7 +94,7 @@ describe('Status page', () => {
       status: 'down',
       checks: { website: 'ok', calls: 'down' },
     }, false, 503)));
-    render(<Status />);
+    render(<Status />, { wrapper: Router });
 
     expect(await screen.findByRole('heading', { name: 'Service outage detected' })).toBeInTheDocument();
     expect(screen.getByText('One or more CK Conflux services are currently unavailable. Web services remain available.')).toBeInTheDocument();
@@ -101,7 +103,7 @@ describe('Status page', () => {
 
   it('does not claim absent services are healthy for a partial operational feed', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({ checks: { matrix: 'ok', login: 'ok' } })));
-    render(<Status />);
+    render(<Status />, { wrapper: Router });
 
     expect(await screen.findByRole('heading', { name: 'All systems operational' })).toBeInTheDocument();
     expect(screen.getByText('All reported services are healthy.')).toBeInTheDocument();
@@ -131,7 +133,7 @@ describe('Status page', () => {
       },
     }, false, 503)));
 
-    render(<Status />);
+    render(<Status />, { wrapper: Router });
 
     expect(await screen.findByRole('heading', { name: 'Status information may be out of date' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'All systems operational' })).not.toBeInTheDocument();
@@ -150,7 +152,7 @@ describe('Status page', () => {
       checks: {},
     }, false, 503)));
 
-    render(<Status />);
+    render(<Status />, { wrapper: Router });
 
     expect(await screen.findByRole('heading', { name: 'Status information unavailable' })).toBeInTheDocument();
     expect(screen.getByText('Current service status is not available yet.')).toBeInTheDocument();
@@ -162,7 +164,7 @@ describe('Status page', () => {
 
   it('uses neutral incomplete wording when only the feed-level state is unknown', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({ status: 'unknown', checks: { website: 'ok' } })));
-    render(<Status />);
+    render(<Status />, { wrapper: Router });
 
     expect(await screen.findByRole('heading', { name: 'Status information incomplete' })).toBeInTheDocument();
     expect(screen.getByText('Status information is incomplete; the status feed did not confirm a complete platform state.')).toBeInTheDocument();
