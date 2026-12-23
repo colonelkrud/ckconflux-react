@@ -1,3 +1,4 @@
+import { Link } from '../router/Router';
 import { motion as Motion } from 'framer-motion';
 import { Clock3, RefreshCw } from 'lucide-react';
 import { ExternalLink } from '../components/SiteLink';
@@ -136,6 +137,7 @@ export default function Status() {
         return <Motion.li {...itemEntrance} key={component.id} data-state={component.state} className={`relative overflow-hidden rounded-2xl border p-4 sm:p-5 ${meta.card}`}>
           <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-1 ${meta.bar}`} />
           <div className="flex items-center justify-between gap-4"><span className="font-medium text-white">{component.name}</span><strong className="flex items-center gap-2 text-sm"><StatusStateSignal state={component.state} reducedMotion={prefersReducedMotion} />{stateLabel(component.state)}</strong></div>{affected && <p className="mt-3 text-sm leading-6 text-slate-200">{serviceImpact(component, status)}</p>}
+          {component.id === 'calls' && <Link to="/call-test" className="mt-3 inline-flex min-h-11 items-center font-semibold text-cyan-200 underline focus-visible:ring-2 focus-visible:ring-cyan-300">Test my call</Link>}
         </Motion.li>;
       })}</ul>
     </section>}

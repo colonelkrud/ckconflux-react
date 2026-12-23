@@ -138,6 +138,10 @@ export function parseStatus(payload) {
     generatedAt,
     snapshotAgeSeconds,
     stale: payload.stale === true,
+    // Keep permissive legacy parsing for Status. Diagnostics need explicit freshness.
+    freshSnapshot: isCurrentContractPayload(payload) && source === payload.checks && !payload.stale
+      && (generatedAt == null || (typeof generatedAt === 'string' && Number.isFinite(Date.parse(generatedAt))))
+      && (snapshotAgeValue == null || snapshotAgeSeconds !== null),
     messages,
     noSnapshot,
   };
