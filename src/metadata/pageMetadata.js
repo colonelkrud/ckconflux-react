@@ -9,6 +9,7 @@ const descriptions = {
   '/why-ck-conflux': 'Learn why CK Conflux offers community communication without platform lock-in.',
   '/matrix': 'Understand Matrix, CK Conflux, Element, federation, rooms, Spaces, and your Matrix ID.',
   '/calls': 'Use Element Call for Matrix-integrated voice, video, and screen sharing powered by MatrixRTC.',
+  '/call-test': 'Check your speakers, microphone and optional camera locally before joining an Element call. No account needed.',
   '/membership': 'Learn about free community communication, included media storage, voluntary support, and account administration at CK Conflux.',
   '/security': 'Learn about Matrix encryption, secure backup, recovery keys, device verification, and federation boundaries.',
   '/privacy': 'Understand the CK Conflux-wide privacy model and service-specific data practices.',
@@ -20,7 +21,7 @@ const descriptions = {
   '/terms': 'Read the CK Conflux terms of use.',
   '/rules': 'Read the CK Conflux community server rules.',
 };
-const labels = {'/':'Home','/about':'About CK Conflux','/join':'Join CK Conflux','/migrate':'ColonelKrud Migration','/register-event':'Autumn 2026 Community Registration','/why-ck-conflux':'Why CK Conflux','/matrix':'Matrix and Element','/calls':'Element Call','/membership':'Membership','/security':'Security','/privacy':'Privacy Policy','/status':'Status','/help':'Help','/support':'Support','/teamspeak':'TeamSpeak 6 Beta','/foundry':'Foundry VTT','/terms':'Terms of Use','/rules':'Server Rules'};
+const labels = {'/':'Home','/about':'About CK Conflux','/join':'Join CK Conflux','/migrate':'ColonelKrud Migration','/register-event':'Autumn 2026 Community Registration','/why-ck-conflux':'Why CK Conflux','/matrix':'Matrix and Element','/calls':'Element Call','/call-test':'Test my call','/membership':'Membership','/security':'Security','/privacy':'Privacy Policy','/status':'Status','/help':'Help','/support':'Support','/teamspeak':'TeamSpeak 6 Beta','/foundry':'Foundry VTT','/terms':'Terms of Use','/rules':'Server Rules'};
 
 export const ROUTE_PATHS = Object.freeze(Object.keys(labels));
 

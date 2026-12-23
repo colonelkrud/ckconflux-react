@@ -10,6 +10,7 @@ import Status from '../pages/Status';
 import NotFound from '../pages/NotFound';
 import Matrix from '../pages/Matrix';
 import Calls from '../pages/Calls';
+import CallTest from '../pages/CallTest';
 import TeamSpeak from '../pages/TeamSpeak';
 import WhyCKConflux from '../pages/WhyCKConflux';
 import Security from '../pages/Security';
@@ -24,7 +25,7 @@ import CampaignLayout from '../layout/CampaignLayout';
 import RegisterEvent from '../pages/RegisterEvent';
 import { useRouter } from './Router';
 
-const routes = {'/': <Home />, '/about': <About />, '/join': <Join />, '/migrate': <Migrate />, '/register-event': <RegisterEvent />, '/why-ck-conflux': <WhyCKConflux />, '/matrix': <Matrix />, '/calls': <Calls />, '/membership': <Membership />, '/teamspeak': <TeamSpeak />, '/foundry': <Foundry />, '/security': <Security />, '/help': <Help />, '/support': <Support />, '/status': <Status />, '/privacy': <Privacy />, '/terms': <Terms />, '/rules': <Rules />};
+const routes = {'/': <Home />, '/about': <About />, '/join': <Join />, '/migrate': <Migrate />, '/register-event': <RegisterEvent />, '/why-ck-conflux': <WhyCKConflux />, '/matrix': <Matrix />, '/calls': <Calls />, '/call-test': <CallTest />, '/membership': <Membership />, '/teamspeak': <TeamSpeak />, '/foundry': <Foundry />, '/security': <Security />, '/help': <Help />, '/support': <Support />, '/status': <Status />, '/privacy': <Privacy />, '/terms': <Terms />, '/rules': <Rules />};
 
 export default function AppRouter() {
   const { pathname, navigationKey } = useRouter();

@@ -18,6 +18,7 @@ describe('CK Conflux application architecture', () => {
 
   it.each([
     ['/about', 'About CK Conflux'], ['/why-ck-conflux', 'Why CK Conflux'], ['/join', 'Create your CK Conflux Matrix account'], ['/matrix', 'Open communication, with a community you know'], ['/calls', 'Element Call'],
+    ['/call-test', 'Test my call'],
     ['/membership', 'Membership'], ['/security', 'Security'], ['/privacy', 'CK Conflux Privacy Model'], ['/status', 'Service status'],
     ['/help', 'Matrix onboarding, FAQ, and support resources'], ['/support', 'Support'], ['/teamspeak', 'TeamSpeak 6 Beta'],
     ['/terms', 'CK Conflux Terms of Use'], ['/rules', 'Server Rules'],
@@ -271,6 +272,7 @@ describe('CK Conflux application architecture', () => {
 
   it('presents Element Call as the primary MatrixRTC voice and video route', () => {
     renderPath('/calls');
+    expect(screen.getByRole('link', { name: 'Test my call' })).toHaveAttribute('href', '/call-test');
     expect(screen.getByRole('heading', { level: 1, name: 'Element Call' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /Matrix room → Element Call/ })).toHaveTextContent('screen sharing');
     expect(screen.getByText(/MatrixRTC is the underlying/)).toBeInTheDocument();
