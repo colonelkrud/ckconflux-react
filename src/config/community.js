@@ -11,7 +11,7 @@ export const MASTODON_SERVICE_URL = 'https://masto.colonelkrud.com';
 export const ELEMENT_URL = 'https://element.ckconflux.com';
 export const PASSWORD_RECOVERY_URL = 'https://mas.ckconflux.com/recover';
 export const ELEMENT_RECOVERY_GUIDES = Object.freeze({
-  noRecoveryMethod: 'https://docs.element.io/latest/element-support/matrix-account-management/recovering-a-matrix-account/',
+  noRecoveryMethod: 'https://docs.element.io/latest/element-support/device-verification/how-to-ensure-you-have-a-recovery-key/#no-recovery-key-no-verified-devices',
   recoveryKey: 'https://docs.element.io/latest/element-support/device-verification/how-to-ensure-you-have-a-recovery-key/#element-web-app',
   newSession: 'https://docs.element.io/latest/element-support/device-verification/how-to-verify-devices/',
 });

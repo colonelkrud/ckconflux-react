@@ -418,7 +418,7 @@ describe('CK Conflux application architecture', () => {
     expect(screen.getByRole('link', { name: 'Reset password' })).toHaveAttribute('href', 'https://mas.ckconflux.com/recover');
     expect(screen.getByRole('link', { name: 'Reset password' }).compareDocumentPosition(screen.getAllByRole('link', { name: 'Email account support' })[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText(/password reset does not recreate encryption keys/i)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Element’s Matrix account recovery guide' })).toHaveAttribute('href', 'https://docs.element.io/latest/element-support/matrix-account-management/recovering-a-matrix-account/');
+    expect(screen.getByRole('link', { name: 'Element’s guide to resetting your digital identity' })).toHaveAttribute('href', 'https://docs.element.io/latest/element-support/device-verification/how-to-ensure-you-have-a-recovery-key/#no-recovery-key-no-verified-devices');
     expectNoObsoleteRecoveryLinks();
     expect(screen.getByRole('link', { name: 'Email security' })).toHaveAttribute('href', 'mailto:abuse@mg.ckconflux.com');
     expect(screen.getByRole('link', { name: 'Email abuse' })).toHaveAttribute('href', 'mailto:abuse@mg.ckconflux.com');

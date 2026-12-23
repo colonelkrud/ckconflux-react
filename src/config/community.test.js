@@ -5,7 +5,7 @@ describe('maintained Element recovery documentation', () => {
   it('keeps each recovery and verification task on a distinct first-party guide', () => {
     expect(PASSWORD_RECOVERY_URL).toBe('https://mas.ckconflux.com/recover');
     expect(ELEMENT_RECOVERY_GUIDES).toEqual({
-      noRecoveryMethod: 'https://docs.element.io/latest/element-support/matrix-account-management/recovering-a-matrix-account/',
+      noRecoveryMethod: 'https://docs.element.io/latest/element-support/device-verification/how-to-ensure-you-have-a-recovery-key/#no-recovery-key-no-verified-devices',
       recoveryKey: 'https://docs.element.io/latest/element-support/device-verification/how-to-ensure-you-have-a-recovery-key/#element-web-app',
       newSession: 'https://docs.element.io/latest/element-support/device-verification/how-to-verify-devices/',
     });
