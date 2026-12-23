@@ -9,12 +9,11 @@ const mediaAllowance = (label, gibibytes) => Object.freeze({
 export const ACCOUNT_PORTAL_URL = 'https://account.ckconflux.com';
 export const MASTODON_SERVICE_URL = 'https://masto.colonelkrud.com';
 export const ELEMENT_URL = 'https://element.ckconflux.com';
-export const PASSWORD_RECOVERY_URL = `${ELEMENT_URL}/#/forgot_password`;
+export const PASSWORD_RECOVERY_URL = 'https://mas.ckconflux.com/recover';
 export const ELEMENT_RECOVERY_GUIDES = Object.freeze({
-  noRecoveryMethod: 'https://docs.element.io/latest/element-support/matrix-account-management/resetting-your-identity/',
-  recoveryKey: 'https://docs.element.io/latest/element-support/matrix-account-management/secure-backup/',
+  noRecoveryMethod: 'https://docs.element.io/latest/element-support/matrix-account-management/recovering-a-matrix-account/',
+  recoveryKey: 'https://docs.element.io/latest/element-support/device-verification/how-to-ensure-you-have-a-recovery-key/#element-web-app',
   newSession: 'https://docs.element.io/latest/element-support/device-verification/how-to-verify-devices/',
-  anotherUser: 'https://docs.element.io/latest/element-support/matrix-rooms/room-members/verifying-a-user/',
 });
 export const SUPPORTER_URL = 'https://buymeacoffee.com/conflux';
 

@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { COMMUNITY_MEDIA_ALLOWANCES, COMMUNITY_MEDIA_POLICY, ELEMENT_RECOVERY_GUIDES, PUBLIC_CONTACTS, SUPPORTER_URL } from './community';
+import { COMMUNITY_MEDIA_ALLOWANCES, COMMUNITY_MEDIA_POLICY, ELEMENT_RECOVERY_GUIDES, PASSWORD_RECOVERY_URL, PUBLIC_CONTACTS, SUPPORTER_URL } from './community';
 
 describe('maintained Element recovery documentation', () => {
   it('keeps each recovery and verification task on a distinct first-party guide', () => {
+    expect(PASSWORD_RECOVERY_URL).toBe('https://mas.ckconflux.com/recover');
     expect(ELEMENT_RECOVERY_GUIDES).toEqual({
-      noRecoveryMethod: 'https://docs.element.io/latest/element-support/matrix-account-management/resetting-your-identity/',
-      recoveryKey: 'https://docs.element.io/latest/element-support/matrix-account-management/secure-backup/',
+      noRecoveryMethod: 'https://docs.element.io/latest/element-support/matrix-account-management/recovering-a-matrix-account/',
+      recoveryKey: 'https://docs.element.io/latest/element-support/device-verification/how-to-ensure-you-have-a-recovery-key/#element-web-app',
       newSession: 'https://docs.element.io/latest/element-support/device-verification/how-to-verify-devices/',
-      anotherUser: 'https://docs.element.io/latest/element-support/matrix-rooms/room-members/verifying-a-user/',
     });
 
-    expect(new Set(Object.values(ELEMENT_RECOVERY_GUIDES))).toHaveProperty('size', 4);
+    expect(new Set(Object.values(ELEMENT_RECOVERY_GUIDES))).toHaveProperty('size', 3);
     expect(Object.values(ELEMENT_RECOVERY_GUIDES).join(' ')).not.toContain('managing-a-matrix-account');
-    expect(Object.values(ELEMENT_RECOVERY_GUIDES).join(' ')).not.toContain('#resetting-your-identity');
+    expect(Object.values(ELEMENT_RECOVERY_GUIDES).join(' ')).not.toContain('resetting-your-identity');
     expect(ELEMENT_RECOVERY_GUIDES.newSession).not.toContain('/verifying-a-new-login/');
   });
 });
