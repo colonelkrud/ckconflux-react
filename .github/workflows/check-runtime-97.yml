@@ -1,0 +1,428 @@
+name: Read-only React runtime PR 97 validation v1
+on:
+  push:
+    branches: ['codex/check-runtime-97-v1']
+permissions:
+  contents: read
+  packages: read
+jobs:
+  qualify:
+    if: >-
+      github.repository == 'colonelkrud/ckconflux-react' &&
+      github.ref == 'refs/heads/codex/check-runtime-97-v1' &&
+      github.event.before == '5ec8fe7158aaccb5ea815ec9253a251376a32ba7' &&
+      !github.event.forced && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Prepare reviewed checks without checking out the branch
+        run: |
+          umask 077
+          cat > verify.py <<'PYTHON'
+          import base64, datetime as dt, hashlib, http.client, json, os, re, secrets, shutil
+          import socket, subprocess, sys, tarfile, tempfile, time, urllib.parse, urllib.request
+          from pathlib import Path
+
+          REPO = "ghcr.io/colonelkrud/ckconflux-react"
+          SHA = "3dff1c742d1d5fe2f3f5a43d2164e8ec86e5ee27"
+          CONFIG = None
+          IMAGE = "react-runtime:local"
+          SOCK = "/var/run/docker.sock"
+          TRIVY = "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz"
+          CHECKSUM = "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6"
+          UTC = dt.timezone.utc
+
+          def now():
+              return dt.datetime.now(UTC)
+
+          def require(ok):
+              if not ok:
+                  raise ValueError()
+
+          def digest(data):
+              return "sha256:" + hashlib.sha256(data).hexdigest()
+
+          def docker(*args, data=None, timeout=90):
+              env = {k: os.environ[k] for k in ("PATH", "HOME", "DOCKER_CONFIG", "LANG", "XDG_RUNTIME_DIR")
+                     if k in os.environ}
+              return subprocess.run(["docker", "--host", "unix://" + SOCK, *args],
+                  env=env, input=data or b"", stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                  timeout=timeout, check=True).stdout
+
+          def verify(raw, expected):
+              # Some CLI versions add a trailing newline to --raw.
+              if digest(raw) != expected and raw.endswith(b"\n"):
+                  raw = raw[:-1]
+              require(digest(raw) == expected)
+              return json.loads(raw)
+
+          def ghcr(path, auth):
+              conn = http.client.HTTPSConnection("ghcr.io", timeout=45)
+              try:
+                  conn.request("GET", path, headers={"Authorization": auth,
+                      "Accept": "application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/json"})
+                  r = conn.getresponse()
+                  require(r.status == 200)
+                  return r.read(4*1024*1024)
+              finally:
+                  conn.close()
+
+          class Engine(http.client.HTTPConnection):
+              def connect(self):
+                  self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                  self.sock.settimeout(240)
+                  self.sock.connect(SOCK)
+
+
+          def record(text):
+              print("CHECK " + text, flush=True)
+
+          def gate(label, check):
+              try:
+                  require(check() is not False)
+                  record("PASS " + label)
+                  return True
+              except Exception:
+                  record("HOLD " + label)
+                  Path("hold").touch()
+                  return False
+
+          def pull(token, child):
+              require(re.fullmatch(r"sha256:[a-f0-9]{64}", child))
+              conn = Engine("localhost")
+              try:
+                  version = docker("version", "--format", "{{.Server.APIVersion}}").decode().strip()
+                  require(re.fullmatch(r"1\.[0-9]+", version))
+                  q = urllib.parse.urlencode({"fromImage": REPO, "tag": child, "platform": "linux/amd64"})
+                  header = base64.urlsafe_b64encode(json.dumps({"registrytoken": token,
+                          "serveraddress": "ghcr.io"}).encode()).decode()
+                  conn.request("POST", "/v" + version + "/images/create?" + q, body=b"",
+                               headers={"X-Registry-Auth": header})
+                  r = conn.getresponse()
+                  require(r.status == 200)
+                  for line in r:
+                      msg = json.loads(line)
+                      require("error" not in msg and "errorDetail" not in msg)
+              finally:
+                  conn.close()
+
+          def rollback(fetch, token):
+              raw = fetch("sha-c74cbcd")
+              idx = digest(raw)
+              require(idx == "sha256:406ce1733f7bbc37a9253500d63ec58f0dc545fbbaecc46c56f61073686a9043")
+              data = verify(fetch(idx), idx)
+              child = idx
+              if "manifests" in data:
+                  [child] = [x["digest"] for x in data["manifests"]
+                             if x.get("platform", {}).get("os") == "linux"
+                             and x["platform"].get("architecture") == "amd64"]
+              require(child == "sha256:6e1fb07bf5b3a88f9f64b2a91019652ee2a45ff10eae9fe255a95f63373bb931")
+              manifest = verify(fetch(child), child)
+              pull(token, child)
+              image = json.loads(docker("image", "inspect", REPO + "@" + child))[0]
+              require(image["Id"] == manifest["config"]["digest"] and image["Architecture"] == "amd64")
+              Path("prior").write_text(image["Id"])
+              record("sha-c74cbcd resolved now " + idx + " amd64 " + child)
+
+          def acquire():
+              secret = os.environ.pop("READ_TOKEN")
+              login = base64.b64encode((os.environ["GITHUB_ACTOR"] + ":" + secret).encode()).decode()
+              del secret
+              token = json.loads(ghcr("/token?service=ghcr.io&scope=repository:colonelkrud/ckconflux-react:pull",
+                                      "Basic " + login))["token"]
+              del login
+              require(token and "\n" not in token and "\r" not in token)
+              def fetch(ref):
+                  return ghcr("/v2/colonelkrud/ckconflux-react/manifests/" + ref, "Bearer " + token)
+              rollback(fetch, token)
+
+          def inspect_image():
+              image = json.loads(docker("image", "inspect", IMAGE))[0]
+              require(image["Id"] == CONFIG and image["Config"]["User"] == "101:101")
+              require(set(image["Config"]["ExposedPorts"]) == {"80/tcp"})
+              record("Runtime default user 101:101 and sole exposed port 80. Local image " + CONFIG)
+              require(image["Architecture"] == "amd64" and image["Os"] == "linux")
+              require(image["Config"]["Entrypoint"] == ["/docker-entrypoint.sh"])
+              require(image["Config"]["Cmd"] == ["nginx", "-g", "daemon off;"])
+
+          def scanner(tmp, record):
+              record("Checking 4 GiB temporary space and fetching checksum-pinned scanner.")
+              require(shutil.disk_usage(tmp).free >= 4*1024**3)
+              archive = tmp / "scanner.tgz"
+              with urllib.request.urlopen(TRIVY, timeout=120) as src, archive.open("wb") as out:
+                  shutil.copyfileobj(src, out)
+              require(hashlib.sha256(archive.read_bytes()).hexdigest() == CHECKSUM)
+              exe = tmp / "trivy"
+              with tarfile.open(archive) as tar, exe.open("wb") as out:
+                  require(tar.getmember("trivy").isfile())
+                  shutil.copyfileobj(tar.extractfile("trivy"), out)
+              exe.chmod(0o700)
+              archive.unlink()
+              return scan(tmp, exe, record)
+
+          def scan(tmp, exe, record):
+              env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp), "TMPDIR": str(tmp), "DOCKER_CONFIG": str(tmp)}
+              def run(*args):
+                  return subprocess.run([str(exe), "image", "--quiet", "--disable-telemetry",
+                      "--cache-dir", str(tmp / "cache"), "--timeout", "10m", *args], cwd=tmp,
+                      env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True, timeout=660).stdout
+              record("Trivy 0.77.0 verified. Updating public vulnerability DB.")
+              run("--download-db-only")
+              meta = json.loads((tmp / "cache/db/metadata.json").read_bytes())
+              updated = dt.datetime.fromisoformat(meta["UpdatedAt"].replace("Z", "+00:00"))
+              record("DB updated " + updated.isoformat())
+              require(-600 <= (now()-updated).total_seconds() <= 48*3600)
+              record("Candidate scan")
+              passed = scan_one(tmp, run, CONFIG)
+              def previous():
+                  previous_id = Path("prior").read_text()
+                  require(re.fullmatch(r"sha256:[a-f0-9]{64}",previous_id))
+                  record("Comparison only. Previous sha-c74cbcd using same DB " + previous_id)
+                  result = scan_one(tmp, run, previous_id)
+                  record("Previous scan gate would " + ("PASS" if result else "HOLD"))
+              gate("rollback findings captured", previous)
+              return passed
+
+          def scan_one(tmp, run, config):
+              saved = tmp / "image.tar"
+              docker("image", "save", "-o", str(saved), config, timeout=180)
+              record("Archive saved locally from pinned image ID. Starting offline vulnerability scan.")
+              report = json.loads(run("--input", str(saved), "--scanners", "vuln", "--skip-db-update",
+                  "--skip-java-db-update", "--offline-scan", "--ignorefile", "", "--format", "json",
+                  "--list-all-pkgs"))
+              return summarize(report, record, config)
+
+          def summarize(report, record, config):
+              md = report["Metadata"]
+              require(report["Trivy"]["Version"] == "0.77.0" and md["ImageID"] == config and md["OS"]["Family"] == "alpine")
+              packages = [p for r in report["Results"] for p in (r.get("Packages") or [])]
+              require(any(p.get("Name") == "nginx" for p in packages))
+              findings = [v for r in report["Results"] for v in (r.get("Vulnerabilities") or [])]
+              eol = bool(md["OS"].get("EOSL"))
+              require(re.fullmatch(r"[0-9.]+", md["OS"]["Name"]))
+              record("Alpine %s packages scanned=%d EOSL=%s" % (md["OS"]["Name"],len(packages), eol))
+              serious = []
+              for level in ("CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN"):
+                  items = [v for v in findings if v.get("Severity") == level]
+                  record("%s=%d" % (level, len(items)))
+                  if level in ("CRITICAL", "HIGH", "UNKNOWN"):
+                      serious.extend(items)
+              if serious:
+                  record("Up to 100 findings: severity ID package installed fixed")
+              for v in serious[:100]:
+                  record(" ".join(re.sub(r"[^a-zA-Z0-9+_.:~-]", "_", str(v.get(k) or "-"))[:90]
+                                  for k in ("Severity", "VulnerabilityID", "PkgName", "InstalledVersion", "FixedVersion")))
+              require(all(v.get("Severity") in ("LOW", "MEDIUM", "HIGH", "CRITICAL", "UNKNOWN") for v in findings))
+              return not (serious or eol)
+
+          def routes(request, record):
+              titles = {"/help": "Help", "/call-test": "Test my call", "/join": "Join CK Conflux",
+                        "/register-event": "Autumn 2026 Community Registration", "/privacy": "Privacy Policy"}
+              js = "/assets/index-CK_--qPf.js"
+              css = "/assets/index-BjfSI_hD.css"
+              for path in ("/", *titles, "/calls", "/security", "/support", "/terms"):
+                  status, headers, body = request(path)
+                  require(status == 200 and js.encode() in body and css.encode() in body)
+                  if path in titles:
+                      require(("<title>" + titles[path] + " | CK Conflux</title>").encode() in body)
+                  record("200 " + path)
+              redirects = {"/call-test.html": "/call-test", "/privacy.html": "/privacy", "/index.html": "/",
+                           "/help.html?from=validation": "/help?from=validation",
+                           "/index.html?from=validation": "/?from=validation"}
+              for path, target in redirects.items():
+                  status, headers, _ = request(path)
+                  require(status == 308 and headers.get("location") == target)
+                  record("308 " + path + " -> " + target)
+              for path in ("/does-not-exist", "/404.html"):
+                  require(request(path)[0] == 404)
+                  record("404 " + path)
+              for path, expected in ((css, "c0d361db966bbf83e3b25dcddc06a1fceeddb482f47531f884f41e7d7d13963b"),
+                                     (js, "df17e7891c824597adce1dd444a1145e31dd0aaec106240eb36ab43025bad15a")):
+                  status, _, body = request(path)
+                  require(status == 200)
+                  record(path + " " + digest(body))
+                  require(hashlib.sha256(body).hexdigest() == expected)
+              for marker in (b"react.production.min.js", b"react-dom.production.min.js",
+                             b"https://mas.ckconflux.com/recover", b"@moderation-bot:ckconflux.com"):
+                  require(marker in body)
+              for marker in (b"react.development.js", b"react-dom.development.js", b"react-jsx-dev-runtime.development.js",
+                             b"React DevTools", b"jsxDEV", b"@draupnir:ckconflux.com"):
+                  require(marker not in body)
+              record("Production bundle and repair markers match the locally browser-tested build.")
+
+          def smoke(record):
+              name = "react1294-" + secrets.token_hex(10)
+              mounts = ["/var/cache/nginx", "/var/run", "/tmp"]
+              args = ["run", "--pull=never", "-d", "--name", name, "--publish=127.0.0.1::80", "--user=101:101",
+                      "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--log-driver=none",
+                      "--cpus=0.2", "--memory=256m", "--platform=linux/amd64"]
+              for path in mounts:
+                  args.extend(["--tmpfs", path + ":rw,uid=101,gid=101,mode=0755"])
+              def request(path):
+                  conn = http.client.HTTPConnection("127.0.0.1", port, timeout=8)
+                  try:
+                      conn.request("GET", path, headers={"Host":"localhost"})
+                      r = conn.getresponse()
+                      return r.status, {k.lower():v for k,v in r.getheaders()}, r.read(2097152)
+                  finally:
+                      conn.close()
+              try:
+                  docker(*args, IMAGE)
+                  info = json.loads(docker("inspect", "--type=container", name))[0]
+                  host = info["HostConfig"]
+                  [endpoint] = info["NetworkSettings"]["Ports"]["80/tcp"]
+                  require(endpoint["HostIp"] == "127.0.0.1")
+                  port = int(endpoint["HostPort"])
+                  require(info["Image"] == CONFIG and info["Path"] == "/docker-entrypoint.sh")
+                  require(host["ReadonlyRootfs"] and set(host["Tmpfs"]) == set(mounts))
+                  require(not host.get("Binds") and not host.get("Privileged"))
+                  for _ in range(30):
+                      try:
+                          if request("/")[0] == 200:
+                              break
+                      except (ValueError, OSError, http.client.HTTPException):
+                          pass
+                      time.sleep(0.5)
+                  else:
+                      raise ValueError()
+                  proc = docker("exec", name, "cat", "/proc/1/status").decode()
+                  fields = dict(x.split(":", 1) for x in proc.splitlines() if ":" in x)
+                  for k in ("Uid", "Gid"):
+                      require(fields[k].split() == ["101"]*4)
+                  require(all(int(fields[k], 16) == 0 for k in ("CapEff", "CapPrm", "CapBnd")))
+                  require(fields["NoNewPrivs"].strip() == "1" and fields["Seccomp"].strip() == "2")
+                  record("PID 1 uid/gid 101:101. CapEff/Prm/Bnd=0, no-new-privileges, seccomp filter, read-only root, loopback published only.")
+                  record("Writable tmpfs equivalents " + " ".join(mounts) + ". Limits 200m CPU, 256Mi.")
+                  gate("canonical routes, pinned bundle and repair markers", lambda: routes(request, record))
+                  gate("Chromium fake media, navigation, reload, recovery and Terms", lambda: browser(port))
+                  health = docker("inspect", "--format", "{{.State.Health.Status}}", name)
+                  for _ in range(30):
+                      if health.strip() != b"starting":
+                          break
+                      time.sleep(1)
+                      health = docker("inspect", "--format", "{{.State.Health.Status}}", name)
+                  require(health.strip() == b"healthy")
+                  record("Default Docker HEALTHCHECK healthy. Both rendered HTTP probes use / on 80.")
+              finally:
+                  try:
+                      docker("rm", "-f", name, timeout=30)
+                  except Exception:
+                      record("Container cleanup failed")
+                      raise
+
+
+          def browser(port):
+              url = "https://registry.npmjs.org/playwright-core/-/playwright-core-1.56.1.tgz"
+              checksum = "hutraynyn31F+Bifme+Ps9Vq59hKuUCz7H1kDOcBs+2oGguKkWTU50bBWrtz34OUWmIwpBTWDxaRPXrIXkgvmQ=="
+              with urllib.request.urlopen(url, timeout=45) as r:
+                  data = r.read(10000000)
+              require(base64.b64encode(hashlib.sha512(data).digest()).decode() == checksum)
+              quiet = dict(stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+              subprocess.run(["tar", "-xz"], input=data, timeout=20, **quiet)
+              chrome = shutil.which("google-chrome") or shutil.which("chromium")
+              require(chrome)
+              subprocess.run(["node", "browser.cjs", "http://127.0.0.1:" + str(port), chrome],
+                             env={"HOME":os.environ["HOME"], "PATH":os.environ["PATH"]}, timeout=100, **quiet)
+
+          def validate(file):
+              subprocess.run(["sh", "candidate/scripts/" + file, IMAGE], check=True, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, timeout=65, env={"HOME":os.environ["HOME"], "PATH":os.environ["PATH"]})
+
+          def tests():
+              global CONFIG
+              require("READ_TOKEN" not in os.environ)
+              CONFIG = docker("image", "inspect", "--format", "{{.Id}}", IMAGE).decode().strip()
+              require(re.fullmatch("sha256:[0-9a-f]{64}", CONFIG))
+              inspect_image()
+              for file in ("validate-nginx.sh", "validate-production-bundle.sh"):
+                  gate(file + " on local candidate", lambda: validate(file))
+              gate("default entrypoint, restricted security, mounts and health", lambda: smoke(record))
+              with tempfile.TemporaryDirectory() as folder:
+                  gate("Candidate Trivy DB <=48h, supported OS and no HIGH/CRITICAL/UNKNOWN", lambda: scanner(Path(folder), record))
+              return not Path("hold").exists()
+
+          if __name__ == "__main__":
+              os.umask(0o077)
+              label = sys.argv[1]
+              success = gate(label, {"acquire":acquire, "tests":tests}[label])
+              if label == "tests":
+                  record("END candidate gates " + ("PASS" if success else "HOLD") + " source " + SHA)
+              sys.exit(0 if success else 1)
+          PYTHON
+          cat > browser.cjs <<'BROWSER'
+          const { chromium } = require('./package');
+          const assert = require('node:assert/strict');
+          const base = process.argv[2];
+          assert.match(base, /^http:\/\/127\.0\.0\.1:\d+$/);
+          (async () => {
+            const browser = await chromium.launch({
+              executablePath: process.argv[3], headless: true,
+              args: ['--disable-background-networking', '--disable-component-update',
+                     '--disable-sync', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream']
+            });
+            try {
+              const page = await browser.newPage({ reducedMotion:'reduce', serviceWorkers:'block' });
+              page.setDefaultTimeout(12000);
+              const errors = [];
+              page.on('pageerror', () => errors.push(true));
+              await page.route('**/*', r => new URL(r.request().url()).origin === base ? r.continue() : r.abort());
+              await page.addInitScript(() => {
+                window.checkStreams = [];
+                const get = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+                navigator.mediaDevices.getUserMedia = async c => {
+                  const result = await get(c); window.checkStreams.push(result); return result;
+                };
+              });
+              const wait = text => page.getByText(text, {exact:false}).first().waitFor();
+              const click = name => page.getByRole('button', {name,exact:true}).click();
+              await page.goto(base+'/calls');
+              await page.getByRole('link', {name:'Test my call'}).press('Enter');
+              await wait('Start microphone');
+              assert.equal(new URL(page.url()).pathname, '/call-test');
+              assert.equal(await page.evaluate(() => document.activeElement.tagName), 'H1');
+              assert.equal(await page.evaluate(() => checkStreams.length), 0);
+              await click('Start microphone');
+              await click('Record 5 seconds & play back');
+              await wait('Playing your recording');
+              assert(await page.evaluate(() => checkStreams.length && checkStreams.every(s => !s.active)));
+              await wait('Did you hear your voice');
+              await click('Yes');
+              await click('Start camera');
+              await wait('Live video detected');
+              await page.setViewportSize({width:360,height:800});
+              assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+              await page.goBack();
+              await page.getByRole('heading',{level:1,name:'Element Call'}).waitFor();
+              assert(await page.evaluate(() => checkStreams.every(s => !s.active)));
+              await page.goto(base+'/call-test');
+              await page.reload();
+              await wait('Start camera');
+              assert.equal(await page.evaluate(() => checkStreams.length), 0);
+              await page.goto(base+'/terms');
+              await wait('@moderation-bot:ckconflux.com');
+              assert(!(await page.locator('body').innerText()).includes('@draupnir:'));
+              await page.goto(base+'/help');
+              await page.locator('a[href="https://mas.ckconflux.com/recover"]').first().waitFor();
+              assert.deepEqual(errors, []);
+            } finally { await browser.close(); }
+          })().catch(() => {process.exitCode = 1;});
+          BROWSER
+      - name: Fetch previous digest for same-database comparison
+        env:
+          READ_TOKEN: ${{ github.token }}
+        run: python3 -I verify.py acquire
+      - name: Read reviewed source commit only
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 3dff1c742d1d5fe2f3f5a43d2164e8ec86e5ee27
+          persist-credentials: false
+          path: candidate
+      - name: Build local amd64 runtime without publication
+        run: |
+          test "$(git -C candidate rev-parse HEAD)" = "3dff1c742d1d5fe2f3f5a43d2164e8ec86e5ee27"
+          docker buildx build --platform linux/amd64 --pull --load -t react-runtime:local candidate >/dev/null 2>&1
+      - name: Compare images and test entrypoint with no GitHub credential
+        run: python3 -I verify.py tests
