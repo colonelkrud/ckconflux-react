@@ -74,6 +74,9 @@ jobs:
 
       - name: Install chart-testing
         uses: helm/chart-testing-action@v2.7.0
+        with:
+          # The default Yamale 4 parser uses ast.Num, removed in Python 3.14.
+          yamale_version: 6.1.0
 
       - name: Run chart-testing lint
         run: ct lint --charts charts/ckconflux-react
