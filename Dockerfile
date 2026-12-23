@@ -6,6 +6,10 @@ COPY . .
 RUN NODE_ENV=production npm run build
 
 FROM nginx:1.30.9-alpine-slim@sha256:2192246648c6f5e77d39051cc572201eca0eb006a4bad0347eeab4768415b682 AS runtime
+# Only lift the three BusyBox packages affected in this base. Remove the floor
+# once the pinned image includes these fixes.
+RUN apk add --no-cache --upgrade \
+    'busybox>=1.37.0-r35' 'busybox-binsh>=1.37.0-r35' 'ssl_client>=1.37.0-r35'
 # Keep the upstream port 80 entrypoint and run without root even outside Kubernetes.
 RUN sed -i -E 's|^pid[[:space:]]+[^;]+;|pid /tmp/nginx.pid;|' /etc/nginx/nginx.conf \
     && grep -Fxq 'pid /tmp/nginx.pid;' /etc/nginx/nginx.conf \
