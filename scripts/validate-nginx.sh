@@ -72,6 +72,9 @@ assert_title() {
 wait_for_nginx
 assert_status / 200
 assert_status /help 200
+assert_status /call-test 200
+assert_redirect /call-test.html /call-test
+assert_title /call-test 'Test my call | CK Conflux'
 assert_status /join 200
 assert_status /register-event 200
 assert_status /privacy 200
