@@ -6,6 +6,12 @@ const renderPath = (path) => { window.history.pushState({}, '', path); return re
 beforeEach(() => { vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {}))); });
 afterEach(() => { vi.unstubAllGlobals(); document.title = ''; document.head.querySelectorAll('link[rel="canonical"], meta[property^="og:"], meta[name^="twitter:"], meta[name="robots"]').forEach((node) => node.remove()); });
 
+function expectNoObsoleteRecoveryLinks() {
+  for (const path of ['managing-a-matrix-account', 'resetting-your-identity', '/secure-backup/', '/verifying-a-user/', '#/forgot_password']) {
+    expect(document.querySelector(`a[href*="${path}"]`)).toBeNull();
+  }
+}
+
 describe('CK Conflux application architecture', () => {
   it('renders the compact promotional Home and primary destinations', () => {
     renderPath('/');
@@ -114,7 +120,7 @@ describe('CK Conflux application architecture', () => {
     expect(screen.getByText(/View your membership and supporter status/i)).toHaveTextContent(/subscription state.*membership associations/i);
     expect(screen.getByText(/See your current storage allowance/i)).toHaveTextContent(/current media usage.*benefits and entitlements/i);
     expect(screen.getByText(/My Account does not manage Matrix passwords/i)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Reset password' })).toHaveAttribute('href', 'https://element.ckconflux.com/#/forgot_password');
+    expect(screen.getByRole('link', { name: 'Reset password' })).toHaveAttribute('href', 'https://mas.ckconflux.com/recover');
     expect(screen.getByText(/For messaging, rooms, and calls, use Element/i)).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/Two clear destinations|Manage or communicate/i);
     expect(screen.getAllByRole('link', { name: 'Open Element' }).some((link) => link.getAttribute('href') === 'https://element.ckconflux.com')).toBe(true);
@@ -368,6 +374,17 @@ describe('CK Conflux application architecture', () => {
     expect(externalTargets).not.toContain('/element-support/matrix-messaging/');
   });
 
+  it('opens password recovery from the Help FAQ without promising key recovery', () => {
+    renderPath('/help');
+    const question = screen.getByRole('button', { name: /I forgot my account password/i });
+    expect(question).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(question);
+    expect(screen.queryByRole('link', { name: 'CK Conflux password recovery' })).not.toBeInTheDocument();
+    fireEvent.click(question);
+    expect(screen.getByRole('link', { name: 'CK Conflux password recovery' })).toHaveAttribute('href', 'https://mas.ckconflux.com/recover');
+    expect(screen.getByText(/Password recovery does not restore encryption keys/i)).toBeVisible();
+  });
+
   it('distinguishes recovery credentials and the two verification concepts', () => {
     renderPath('/security');
     expect(screen.getByText(/Matrix recovery key is separate from your account password/i)).toBeInTheDocument();
@@ -377,9 +394,9 @@ describe('CK Conflux application architecture', () => {
     expect(distinction).toHaveTextContent(/Your own new device or session.*Verifying another person/s);
     expect(distinction).toHaveTextContent(/do not restore your own encryption state/i);
     expect(screen.getAllByRole('link', { name: 'Element device verification guide' })[0]).toHaveAttribute('href', 'https://docs.element.io/latest/element-support/device-verification/how-to-verify-devices/');
-    expect(screen.getByRole('link', { name: 'Element guide to verifying another user' })).toHaveAttribute('href', 'https://docs.element.io/latest/element-support/matrix-rooms/room-members/verifying-a-user/');
-    expect(screen.getByRole('link', { name: 'Element secure-backup and recovery-key guide' })).toHaveAttribute('href', 'https://docs.element.io/latest/element-support/matrix-account-management/secure-backup/');
-    expect(document.querySelectorAll('a[href*="managing-a-matrix-account"], a[href*="#resetting-your-identity"]')).toHaveLength(0);
+    expect(screen.queryByRole('link', { name: 'Element guide to verifying another user' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Check your recovery key in Element Web' })).toHaveAttribute('href', 'https://docs.element.io/latest/element-support/device-verification/how-to-ensure-you-have-a-recovery-key/#element-web-app');
+    expectNoObsoleteRecoveryLinks();
     expect(document.body).not.toHaveTextContent(/device verification is optional/i);
   });
 
@@ -398,11 +415,11 @@ describe('CK Conflux application architecture', () => {
     expect(screen.getByRole('heading', { name: 'Privacy or data request' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Service outage' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Membership or storage' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Reset password in Element' })).toHaveAttribute('href', 'https://element.ckconflux.com/#/forgot_password');
-    expect(screen.getByRole('link', { name: 'Reset password in Element' }).compareDocumentPosition(screen.getAllByRole('link', { name: 'Email account support' })[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Reset password' })).toHaveAttribute('href', 'https://mas.ckconflux.com/recover');
+    expect(screen.getByRole('link', { name: 'Reset password' }).compareDocumentPosition(screen.getAllByRole('link', { name: 'Email account support' })[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText(/password reset does not recreate encryption keys/i)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Reset your identity with Element’s guide' })).toHaveAttribute('href', 'https://docs.element.io/latest/element-support/matrix-account-management/resetting-your-identity/');
-    expect(document.querySelectorAll('a[href*="managing-a-matrix-account"], a[href*="#resetting-your-identity"]')).toHaveLength(0);
+    expect(screen.getByRole('link', { name: 'Element’s guide to resetting your digital identity' })).toHaveAttribute('href', 'https://docs.element.io/latest/element-support/device-verification/how-to-ensure-you-have-a-recovery-key/#no-recovery-key-no-verified-devices');
+    expectNoObsoleteRecoveryLinks();
     expect(screen.getByRole('link', { name: 'Email security' })).toHaveAttribute('href', 'mailto:abuse@mg.ckconflux.com');
     expect(screen.getByRole('link', { name: 'Email abuse' })).toHaveAttribute('href', 'mailto:abuse@mg.ckconflux.com');
     expect(screen.getByRole('link', { name: 'Privacy contact' })).toHaveAttribute('href', 'mailto:abuse@mg.ckconflux.com');
